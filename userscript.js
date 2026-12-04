@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Altheastix eBay pick-and-pack workflow optimizer
 // @namespace    http://tampermonkey.net/
-// @version      20261116-v5.32-preorder-message
+// @version      20261204-v5.33-singular-plural-messages
 // @description  A nicer redesign of the eBay bulk shipping page with a polished, modern address box. Logic is now decoupled from configuration (templates/quotes) via external Gist.
 // @author       Javier, with modifications from Grok, Gemini, Claude, and GitHub Copilot <3
 // @match        https://gslblui.ebay.com/gslblui/bulk
@@ -5129,9 +5129,10 @@
                                 if (pm?.[1]) totalItemsPrice += parseFloat(pm[1]) * qty;
                             }
                         }
-                        totalItemQty += qty;
-
                         const itemTitle = itemEl.querySelector('.item__description h2 a')?.textContent.toLowerCase() || '';
+                        // A "2-pack" bought once is still two stickers (v5.33).
+                        totalItemQty += qty * stickersPerUnit(itemTitle, detailsList ? detailsList.innerText : '');
+
                         if (itemTitle.includes('sticker')) {
                             containsSticker = true;
                         }
@@ -5141,7 +5142,7 @@
                     });
 
                     const plural = totalItemQty !== 1;
-                    let productWord = 'goodies'; // Default for mixed orders
+                    let productWord = plural ? 'goodies' : 'item'; // Mixed or unrecognised
                     if (containsSticker && !containsMagnet) {
                         productWord = plural ? 'stickers' : 'sticker';
                     } else if (containsMagnet && !containsSticker) {
@@ -5150,6 +5151,7 @@
                     const pronounSubj = plural ? 'they' : 'it';
                     const pronounObj = plural ? 'them' : 'it';
                     const demonstrative = plural ? 'these' : 'this';
+                    const demonstrativeCap = plural ? 'These' : 'This';
                     // Determine if destination is Canada to adjust delivery note (needs plural computed)
                     const isCanadianDest = orderItemElement.dataset.isCanadian === 'true' || /canada/i.test(orderItemElement.querySelector(`.${CONFIG.classNames.addressContainer}`)?.textContent || '');
                     const dn = CONFIG.deliveryNotes;
@@ -5163,7 +5165,7 @@
                         : `To keep prices fair, orders at or under $${threshold} ship without tracking.`;
                     const templates = CONFIG.messageTemplates?.thankYouDrafts || [];
                     const template = templates[Math.floor(Math.random() * templates.length)] || 'Hello {BUYER_FIRST}, thanks for your order! We will ship it on {SHIP_DATE}.';
-                    const messageText = applyTemplate(template, {
+                    let messageText = applyTemplate(template, {
                         BUYER_NAME: buyerName,
                         BUYER_FIRST: buyerFirst,
                         SHIP_DATE: formattedShipmentDate,
@@ -5171,9 +5173,17 @@
                         PRONOUN_SUBJ: pronounSubj,
                         PRONOUN_OBJ: pronounObj,
                         DEMONSTRATIVE: demonstrative,
+                        DEMONSTRATIVE_CAP: demonstrativeCap,
+                        IS_ARE: plural ? 'are' : 'is',
+                        VERB_S: plural ? '' : 's',
+                        DESIGN_WORD: plural ? 'designs' : 'design',
                         DELIVERY_NOTE: deliveryNote,
                         TRACKING_NOTE: trackingNote
                     });
+                    // Never send a raw {TOKEN} (e.g. a newer config than this script knows).
+                    if (/\{[A-Z0-9_]+\}/.test(messageText)) {
+                        messageText = `Hi ${buyerFirst}, thanks for your order! We will ship it on ${formattedShipmentDate}. ${deliveryNote}\n\n${trackingNote}\n\nThe Altheastix Team`;
+                    }
                     // Smooth out awkward phrasing like "on today, Friday Oct 10" -> "today, Friday Oct 10"
                     // Append a random musician quote at the very end (controlled by USER_CONFIG.enableQuotesInMessages)
                     const quotesEnabled = USER_CONFIG.enableQuotesInMessages !== false;
@@ -8980,6 +8990,34 @@
             if (!/[A-Z]/.test(word)) return word;  // nothing to re-case
             return word.toLowerCase().replace(/(^|[\s'’\-])([a-z])/g, (m, sep, ch) => sep + ch.toUpperCase());
         });
+    }
+
+    // How many stickers one unit of a listing holds, read from its title and
+    // variation: "2-pack", "9 sticker pack", "pack of 3", "2x", "x2", "4 Pack".
+    // Only singular vs plural matters, so an unnumbered pack counts as 2.
+    // A "Pack or Single" listing is decided by the chosen variation.
+    function stickersPerUnit(title, details) {
+        const WORDS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+        const num = t => WORDS[t] || parseInt(t, 10) || 1;
+        const variation = String(details || '').toLowerCase().replace(/quantity:\s*\d+/g, ' ');
+        if (/\bsingle\b/.test(variation)) return 1;
+        const fromText = text => {
+            let m = text.match(/\b(\d+|two|three|four|five|six|seven|eight|nine|ten)[\s-]*(?:x[\s-]*)?(?:(?:premium|vinyl|quality|decal|sticker)\s+)*pack\b/);
+            if (m) return Math.max(2, num(m[1]));
+            if ((m = text.match(/\bpack of (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/))) return Math.max(2, num(m[1]));
+            if ((m = text.match(/\b(\d+)x\b(?!\s*\d)/)) && +m[1] > 1) return +m[1];
+            if ((m = text.match(/(?:^|[\s(])x(\d+)\b/)) && +m[1] > 1) return +m[1];
+            if ((m = text.match(/\b(\d+|two|three|four|five|six|seven|eight|nine|ten)\s+(?:(?:premium|quality|vinyl|decal|die-cut)\s+)*stickers\b/)) && num(m[1]) > 1) return num(m[1]);
+            // Bare "pack" (F40 "Instagram Pack", H08 "7-in pack") is a pack;
+            // F65 "hike trail pack" is one sticker (data/sku-sizes.json).
+            if (/\bpack\b/.test(text.replace(/\btrail pack\b/g, ''))) return 2;
+            return 1;
+        };
+        const v = fromText(variation);
+        if (v > 1) return v;
+        const t = String(title || '').toLowerCase();
+        if (/\bpack or single\b|\bsingle or pack\b/.test(t)) return 1;
+        return fromText(t);
     }
 
     function applyTemplate(template, data) {

@@ -1,5 +1,19 @@
 # Changelog — Altheastix eBay Order Manager
 
+## v5.33
+- Shipping thank-you messages now match singular/plural to what the buyer actually ordered.
+  One sticker reads "your sticker is…", "receive it", "this design"; several read "your
+  stickers are…", "receive them", "these designs". Eight templates used to hard-code the
+  plural ("are scheduled", "Hope these designs…", "receive them") even for a single sticker.
+- Packs count as several stickers: a 2-pack bought once is "stickers", not "sticker".
+  Read from the title and the chosen variation ("2-pack", "9 sticker pack", "pack of 3",
+  "2x", "x2", bare "pack"); "Pack or Single" listings follow the variation. "hike trail pack"
+  (one sticker) is excepted.
+- New template tokens: `{IS_ARE}`, `{VERB_S}`, `{DESIGN_WORD}`, `{DEMONSTRATIVE_CAP}`.
+  A message that would still contain a raw `{TOKEN}` falls back to a plain one-line thank-you
+  instead of being sent.
+- An unrecognised single item is called "item" (was "goodies").
+
 ## v5.32
 - New wording for the **Preorder Sticker** message: says it may ship a bit earlier than the
   date, depending on the supplier, and offers a no-questions-asked refund to buyers who can't
