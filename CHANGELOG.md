@@ -1,5 +1,12 @@
 # Changelog — Altheastix eBay Order Manager
 
+## v5.35
+- The holiday note now also lives in the script as a fallback. "Always run the latest
+  version" runs the newest script but keeps Tampermonkey's cached copy of the config, which
+  has no `seasonal` list, so v5.34 alone could have sent messages without the note. Same
+  text, same window (until Dec 25 00:00 Pacific). A `seasonal` list in the config, even an
+  empty one, still takes precedence.
+
 ## v5.34
 - Holiday delivery note (Javier, Dec 12 2026): every shipping thank-you message now adds
   "Heads-up for the holidays: USPS is at peak volume, so we can't guarantee delivery before

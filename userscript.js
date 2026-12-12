@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Altheastix eBay pick-and-pack workflow optimizer
 // @namespace    http://tampermonkey.net/
-// @version      20261212-v5.34-holiday-delivery-note
+// @version      20261212-v5.35-holiday-note-fallback
 // @description  A nicer redesign of the eBay bulk shipping page with a polished, modern address box. Logic is now decoupled from configuration (templates/quotes) via external Gist.
 // @author       Javier, with modifications from Grok, Gemini, Claude, and GitHub Copilot <3
 // @match        https://gslblui.ebay.com/gslblui/bulk
@@ -5160,8 +5160,16 @@
                         : `${plural ? dn.usualPlural : dn.usualSingular}, ${dn.patienceVariants[Math.floor(Math.random() * dn.patienceVariants.length)]}`;
                     // Dated seasonal notes (v5.34): appended only inside their window, so they
                     // switch themselves off (e.g. holiday delivery disclaimer until Dec 24 night).
+                    // The fallback copy matters: "Always run the latest version" evals the new
+                    // script but keeps Tampermonkey's cached @require config, which has no
+                    // `seasonal` key, so without it the note would silently never appear (v5.35).
+                    const PP_SEASONAL_FALLBACK = [{
+                        from: '2026-12-12T00:00:00-08:00',
+                        until: '2026-12-25T00:00:00-08:00',
+                        text: 'Heads-up for the holidays: USPS is at peak volume, so we can\u2019t guarantee delivery before Christmas.'
+                    }];
                     const seasonalNow = Date.now();
-                    (dn.seasonal || []).forEach(n => {
+                    (Array.isArray(dn.seasonal) ? dn.seasonal : PP_SEASONAL_FALLBACK).forEach(n => {
                         const from = n.from ? Date.parse(n.from) : -Infinity;
                         const until = n.until ? Date.parse(n.until) : NaN;
                         if (n.text && !isNaN(until) && seasonalNow >= from && seasonalNow < until) deliveryNote += ` ${n.text}`;
