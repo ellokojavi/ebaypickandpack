@@ -12,6 +12,15 @@ window.AltheastixConfig = {
             'though USPS timing can vary at times—thanks for bearing with it.',
             'although occasional USPS delays do happen—thank you for your patience.',
             'but USPS can run slow sometimes; thanks for your patience.'
+        ],
+        // Dated notes appended after the delivery note, only between from and until.
+        // Holiday 2026 (Javier, Dec 12 2026): shown from now, gone after Dec 24 night (Pacific).
+        seasonal: [
+            {
+                from: '2026-12-12T00:00:00-08:00',
+                until: '2026-12-25T00:00:00-08:00',
+                text: 'Heads-up for the holidays: USPS is at peak volume, so we can’t guarantee delivery before Christmas.'
+            }
         ]
     },
 

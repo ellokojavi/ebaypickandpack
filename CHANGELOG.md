@@ -1,5 +1,13 @@
 # Changelog — Altheastix eBay Order Manager
 
+## v5.34
+- Holiday delivery note (Javier, Dec 12 2026): every shipping thank-you message now adds
+  "Heads-up for the holidays: USPS is at peak volume, so we can't guarantee delivery before
+  Christmas." right after the delivery line, Canada included.
+- It switches itself off: the note lives in `deliveryNotes.seasonal` in the config with a
+  `from`/`until` window (until Dec 25 00:00 Pacific), and the script only appends it inside
+  that window. No edit is needed on Dec 25. Future seasonal notes reuse the same list.
+
 ## v5.33
 - Shipping thank-you messages now match singular/plural to what the buyer actually ordered.
   One sticker reads "your sticker is…", "receive it", "this design"; several read "your

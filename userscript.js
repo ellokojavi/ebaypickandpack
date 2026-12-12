@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Altheastix eBay pick-and-pack workflow optimizer
 // @namespace    http://tampermonkey.net/
-// @version      20261204-v5.33-singular-plural-messages
+// @version      20261212-v5.34-holiday-delivery-note
 // @description  A nicer redesign of the eBay bulk shipping page with a polished, modern address box. Logic is now decoupled from configuration (templates/quotes) via external Gist.
 // @author       Javier, with modifications from Grok, Gemini, Claude, and GitHub Copilot <3
 // @match        https://gslblui.ebay.com/gslblui/bulk
@@ -5155,9 +5155,17 @@
                     // Determine if destination is Canada to adjust delivery note (needs plural computed)
                     const isCanadianDest = orderItemElement.dataset.isCanadian === 'true' || /canada/i.test(orderItemElement.querySelector(`.${CONFIG.classNames.addressContainer}`)?.textContent || '');
                     const dn = CONFIG.deliveryNotes;
-                    const deliveryNote = isCanadianDest
+                    let deliveryNote = isCanadianDest
                         ? dn.canada
                         : `${plural ? dn.usualPlural : dn.usualSingular}, ${dn.patienceVariants[Math.floor(Math.random() * dn.patienceVariants.length)]}`;
+                    // Dated seasonal notes (v5.34): appended only inside their window, so they
+                    // switch themselves off (e.g. holiday delivery disclaimer until Dec 24 night).
+                    const seasonalNow = Date.now();
+                    (dn.seasonal || []).forEach(n => {
+                        const from = n.from ? Date.parse(n.from) : -Infinity;
+                        const until = n.until ? Date.parse(n.until) : NaN;
+                        if (n.text && !isNaN(until) && seasonalNow >= from && seasonalNow < until) deliveryNote += ` ${n.text}`;
+                    });
                     // Dynamic tracking note based on order total value vs threshold
                     const threshold = USER_CONFIG.trackingOrderAmountThreshold || 25;
                     const trackingNote = totalItemsPrice > threshold
